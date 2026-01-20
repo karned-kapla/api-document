@@ -1,0 +1,152 @@
+name: Python PR Quality Gate
+
+on:
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      # --- LINT (RUFF) ---
+      - name: Lint (ruff)
+        id: lint
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          make lint 2>&1 | tee lint.log
+
+      # --- SECURITY (BANDIT) ---
+      - name: Security (bandit)
+        id: security
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          make security 2>&1 | tee security.log
+
+      # --- COMPLEXITY (RADON) ---
+      - name: Complexity (radon)
+        id: complexity
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          make complexity 2>&1 | tee complexity.log
+
+      # --- COVERAGE ---
+      - name: Coverage
+        id: coverage
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          make coverage 2>&1 | tee coverage.log
+
+      # --- MYPY (NON-BLOCKING) ---
+      - name: Type checking (mypy - informational)
+        id: mypy
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          make typecheck 2>&1 | tee mypy.log
+
+      # --- FAIL THE JOB IF A BLOCKING CHECK FAILED ---
+      - name: Enforce quality gate
+        if: always()
+        run: |
+          FAIL=0
+          [ "${{ steps.lint.outcome }}" = "failure" ] && FAIL=1
+          [ "${{ steps.security.outcome }}" = "failure" ] && FAIL=1
+          [ "${{ steps.complexity.outcome }}" = "failure" ] && FAIL=1
+          [ "${{ steps.coverage.outcome }}" = "failure" ] && FAIL=1
+          exit $FAIL
+
+      # --- PREPARE COMMENT ---
+      - name: Prepare PR quality summary
+        if: always()
+        run: |
+          status() {
+            if [ "$1" = "success" ]; then echo "✅ passed"; else echo "❌ failed"; fi
+          }
+      
+          section_logs() {
+            TITLE="$1"
+            FILE="$2"
+            LINES="$3"
+      
+            echo "### ${TITLE}" >> pr_comment.md
+            echo "\`\`\`" >> pr_comment.md
+            sed -n "1,${LINES}p" "$FILE" >> pr_comment.md
+            echo "\`\`\`" >> pr_comment.md
+            echo "" >> pr_comment.md
+          }
+      
+          echo "## 🧪 Python PR Quality Report" > pr_comment.md
+          echo "" >> pr_comment.md
+      
+          echo "- 🧹 **Lint (ruff)**: $(status '${{ steps.lint.outcome }}')" >> pr_comment.md
+          echo "- 🔐 **Security (bandit)**: $(status '${{ steps.security.outcome }}')" >> pr_comment.md
+          echo "- 🧠 **Complexity (radon)**: $(status '${{ steps.complexity.outcome }}')" >> pr_comment.md
+          echo "- 📊 **Coverage**: $(status '${{ steps.coverage.outcome }}')" >> pr_comment.md
+          echo "" >> pr_comment.md
+          echo "ℹ️ **Type checking (mypy)** (informational): $(status '${{ steps.mypy.outcome }}')" >> pr_comment.md
+          echo "" >> pr_comment.md
+      
+          # --- Detailed logs (only on failure, limited size) ---
+      
+          if [ "${{ steps.lint.outcome }}" = "failure" ]; then
+            section_logs "Ruff – first issues" lint.log 30
+          fi
+      
+          if [ "${{ steps.security.outcome }}" = "failure" ]; then
+            section_logs "Bandit – security findings" security.log 40
+          fi
+      
+          if [ "${{ steps.complexity.outcome }}" = "failure" ]; then
+            section_logs "Radon – complexity issues" complexity.log 40
+          fi
+      
+          if [ "${{ steps.coverage.outcome }}" = "failure" ]; then
+            section_logs "Coverage – summary" coverage.log 40
+          fi
+      
+          if [ "${{ steps.mypy.outcome }}" = "failure" ]; then
+            section_logs "Mypy – type warnings" mypy.log 25
+          fi
+
+      # --- POST / UPDATE COMMENT ---
+      - name: Comment PR with quality report
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const body = fs.readFileSync('pr_comment.md', 'utf8');
+
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.pull_request.number;
+
+            const comments = await github.rest.issues.listComments({ owner, repo, issue_number });
+
+            const botComment = comments.data.find(c =>
+              c.user.type === 'Bot' && c.body.includes('Python PR Quality Report')
+            );
+
+            if (botComment) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: botComment.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }

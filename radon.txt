@@ -1,0 +1,18 @@
+adapters/input/RabbitmqDocumentService/rabbitmq_document_adapter.py
+    M 291:4 RabbitmqDocumentAdapter.run_async - B
+    M 261:4 RabbitmqDocumentAdapter.stop - B
+    M 239:4 RabbitmqDocumentAdapter.start_consuming - B
+adapters/input/RabbitmqDocumentService/handlers.py
+    M 40:4 DocumentMessageHandler.handle_create_document - B
+adapters/input/RabbitmqDocumentService/sample_send_command.py
+    F 21:0 send_command - B
+    F 128:0 main - B
+adapters/input/CliDocumentService/cli_document_adapter.py
+    M 112:4 CliDocumentAdapter.run - C
+adapters/input/CliDocumentService/handlers.py
+    M 119:4 DocumentCommandHandler.handle_create_document - B
+    M 192:4 DocumentCommandHandler.handle_get_document - B
+    M 266:4 DocumentCommandHandler.handle_list_documents - B
+
+158 blocks (classes, functions, methods) analyzed.
+Average complexity: A (2.1455696202531644)

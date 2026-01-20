@@ -1,0 +1,70 @@
+# =========================
+# Ruff — linting & formatting
+# =========================
+[tool.ruff]
+line-length = 100                 # Longueur max des lignes (équilibre lisibilité / confort)
+target-version = "py313"          # Version Python cible pour les règles modernes
+fix = true                        # Autorise ruff à corriger automatiquement certains problèmes
+
+[tool.ruff.lint]
+select = [
+    "E",  # Erreurs de syntaxe / style (PEP8 de base)
+    "F",  # Erreurs Pyflakes (imports inutilisés, variables non définies, etc.)
+    "B",  # Bugbear : bonnes pratiques et pièges courants
+    "I",  # Tri et organisation des imports
+    "UP", # Pyupgrade : modernisation de la syntaxe Python
+]
+ignore = [
+    "E501", # Longueur de ligne (gérée par line-length)
+    "B008", # Autorise les valeurs par défaut mutables dans certains cas maîtrisés
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["core", "adapters"]  # Considère ces modules comme internes au projet
+
+# =========================
+# Mypy — typage statique
+# =========================
+[tool.mypy]
+python_version = "3.13"
+
+# --- Tolérance volontaire ---
+ignore_missing_imports = true     # Ne bloque pas si une lib externe n'a pas de stubs
+no_strict_optional = true         # Tolère les Optional implicites
+disallow_untyped_defs = false     # Autorise les fonctions sans annotations
+disallow_incomplete_defs = false  # Autorise des annotations partielles
+disallow_untyped_calls = false    # Autorise l'appel de fonctions non typées
+disallow_untyped_decorators = false
+disallow_any_generics = false     # Tolère l'utilisation de Any dans certains cas
+
+# --- Valeur ajoutée sans être punitive ---
+check_untyped_defs = true         # Analyse quand même les fonctions non typées
+warn_return_any = true            # Avertit si une fonction retourne Any
+warn_unused_ignores = true        # Détecte les # type: ignore inutiles
+warn_redundant_casts = true       # Détecte les casts inutiles
+
+pretty = true                     # Sortie lisible
+show_error_codes = true           # Affiche les codes d'erreur mypy
+
+exclude = ["tests"]               # On n'impose pas le typage strict sur les tests
+
+# =========================
+# Coverage — couverture de tests
+# =========================
+[tool.coverage.run]
+branch = true                     # Analyse les branches conditionnelles (if/else)
+source = ["core", "adapters"]     # Code réellement mesuré pour la couverture
+omit = [
+    "*/tests/*",                  # Exclure les tests eux-mêmes
+    "*/__pycache__/*",            # Exclure les caches
+    "*/main_*.py",                # Exclure les points d'entrée (testés autrement)
+    "*/sample_*.py",              # Exclure les scripts d'exemple
+    "*/__init__.py.py",           # Exclure les fichiers erronés
+]
+
+[tool.coverage.report]
+show_missing = true               # Affiche les lignes non couvertes
+skip_covered = false              # Affiche tous les fichiers (même à 100%)
+skip_empty = true                 # Masque les fichiers vides
+fail_under = 80                   # Échec CI si couverture globale < 80%
+precision = 2                     # Précision à 2 décimales
